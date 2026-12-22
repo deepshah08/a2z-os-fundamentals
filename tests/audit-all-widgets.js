@@ -211,6 +211,120 @@ if (!fs.existsSync(htmlPath)) {
   if (missingViz === 0 && vizFigures.length > 0) {
     console.log(`  ✅ Visualizer Bindings: All ${vizFigures.length} figure data-viz attributes match registered simulators`);
   }
+
+  // 6. UI/UX Readability Gate: No raw markdown backticks leaking into HTML prose
+  const rawBacktickLines = [];
+  const bodyOnly = html.split(/<\/head>/i)[1] || html;
+  const cleanedBody = bodyOnly
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(pre|code|script|style)[^>]*>[\s\S]*?<\/\1>/gi, '');
+  if (cleanedBody.includes('`')) {
+    const matches = cleanedBody.match(/`[^`\n]+`/g) || ['`'];
+    rawBacktickLines.push(...matches.slice(0, 5));
+    formattingErrors.push(`Found raw markdown backticks in HTML prose (${matches.length} occurrence(s): ${rawBacktickLines.join(', ')}). Use <code>...</code> tags instead.`);
+  } else {
+    console.log(`  ✅ HTML Prose Hygiene: Zero raw markdown backticks outside <code>/<pre>`);
+  }
+
+  // 7. UI/UX Consistency Gate: CSS brace balance, typography & accessibility tokens
+  if (fs.existsSync(cssPath)) {
+    const cssRaw = fs.readFileSync(cssPath, 'utf8');
+    const cssNoComments = cssRaw.replace(/\/\*[\s\S]*?\*\//g, '');
+
+    // 7a. Brace balance (catches stray closing braces)
+    let braceDepth = 0;
+    let braceError = false;
+    for (let i = 0; i < cssNoComments.length; i++) {
+      if (cssNoComments[i] === '{') braceDepth++;
+      else if (cssNoComments[i] === '}') {
+        braceDepth--;
+        if (braceDepth < 0) {
+          braceError = true;
+          formattingErrors.push(`Unmatched closing brace '}' in assets/style.css near character ${i}`);
+          break;
+        }
+      }
+    }
+    if (!braceError && braceDepth !== 0) {
+      formattingErrors.push(`Unbalanced CSS braces in assets/style.css (final depth: ${braceDepth})`);
+    } else if (!braceError) {
+      console.log(`  ✅ CSS Syntax Integrity: Balanced braces across assets/style.css`);
+    }
+
+    // 7b. Typography & readability invariants
+    const measureMatch = cssNoComments.match(/\.chapter\s*>\s*p[\s\S]*?max-width\s*:\s*(\d+)ch/i);
+    if (!measureMatch || parseInt(measureMatch[1], 10) > 72) {
+      formattingErrors.push(`Prose line measure should be capped at <= 72ch in assets/style.css (found: ${measureMatch ? measureMatch[1] + 'ch' : 'unset'}).`);
+    }
+    if (!/text-wrap\s*:\s*balance/i.test(cssNoComments)) {
+      formattingErrors.push(`Missing 'text-wrap: balance' for headings in assets/style.css.`);
+    }
+    if (!/text-wrap\s*:\s*pretty/i.test(cssNoComments)) {
+      formattingErrors.push(`Missing 'text-wrap: pretty' for body copy in assets/style.css.`);
+    }
+    if (!/prefers-reduced-motion/i.test(cssNoComments)) {
+      formattingErrors.push(`Missing '@media (prefers-reduced-motion)' guard in assets/style.css.`);
+    }
+    if (!/scroll-padding-top/i.test(cssNoComments)) {
+      formattingErrors.push(`Missing 'scroll-padding-top' on html in assets/style.css.`);
+    }
+    if (measureMatch && parseInt(measureMatch[1], 10) <= 72 &&
+        /text-wrap\s*:\s*balance/i.test(cssNoComments) &&
+        /text-wrap\s*:\s*pretty/i.test(cssNoComments) &&
+        /prefers-reduced-motion/i.test(cssNoComments) &&
+        /scroll-padding-top/i.test(cssNoComments)) {
+      console.log(`  ✅ Readability & Motion CSS: ${measureMatch[1]}ch measure, balanced headings, pretty copy, scroll-padding, reduced-motion`);
+    }
+
+    // 7c. WCAG AA contrast check (>= 4.5:1) for core text tokens on light & dark surfaces
+    const parseHex = (h) => {
+      let s = h.replace('#', '').trim();
+      if (s.length === 3) s = s.split('').map(c => c + c).join('');
+      const n = parseInt(s, 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    };
+    const luminance = (hex) => {
+      const [r, g, b] = parseHex(hex).map(v => {
+        const x = v / 255;
+        return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (fg, bg) => {
+      const l1 = luminance(fg), l2 = luminance(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+    const extractTokens = (block) => {
+      const out = {};
+      for (const m of block.matchAll(/--(bg|surface|ink|muted|faint)\s*:\s*(#[0-9a-fA-F]{3,6})/g)) {
+        out[m[1]] = m[2];
+      }
+      return out;
+    };
+    const rootBlock = (cssNoComments.match(/:root\s*\{([^}]+)\}/) || [])[1] || '';
+    const darkBlock = (cssNoComments.match(/:root\[data-theme="dark"\]\s*\{([^}]+)\}/) || [])[1] || '';
+    const themes = [
+      { name: 'light', tokens: extractTokens(rootBlock) },
+      { name: 'dark', tokens: extractTokens(darkBlock) }
+    ];
+    let contrastIssues = 0;
+    for (const { name, tokens } of themes) {
+      if (!tokens.bg || !tokens.surface) continue;
+      for (const fgKey of ['ink', 'muted', 'faint']) {
+        if (!tokens[fgKey]) continue;
+        for (const bgKey of ['bg', 'surface']) {
+          const ratio = contrast(tokens[fgKey], tokens[bgKey]);
+          if (ratio < 4.5) {
+            formattingErrors.push(`Low WCAG contrast in ${name} theme: --${fgKey} (${tokens[fgKey]}) on --${bgKey} (${tokens[bgKey]}) is ${ratio.toFixed(2)}:1 (< 4.5:1)`);
+            contrastIssues++;
+          }
+        }
+      }
+    }
+    if (contrastIssues === 0) {
+      console.log(`  ✅ WCAG AA Contrast: --ink, --muted, --faint pass >= 4.5:1 on both light & dark themes`);
+    }
+  }
 }
 
 if (formattingErrors.length > 0) {

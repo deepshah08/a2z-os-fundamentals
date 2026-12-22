@@ -163,9 +163,15 @@ Implement an interactive visualizer for the section `{sec_title}` (ID: `#{sec_id
      </figure>
      ```
 3. **Theming & Responsiveness**:
-   - Canvas graphics must adapt dynamically to dark and light modes via CSS variables (`--bg`, `--fg`, `--accent`, `--line`).
+   - Canvas graphics must adapt dynamically to dark and light modes via CSS variables (`--bg`, `--surface`, `--ink`, `--muted`, `--faint`, `--accent`, `--line`).
    - Handles resizing gracefully via devicePixelRatio scaling.
-4. **Testing Gate**:
+4. **UI/UX & Readability Standards (Enforced by GitHub Actions CI)**:
+   - Use HTML `<code>...</code>` tags in prose—never raw markdown backticks.
+   - Format multi-metric readouts with `.stat-row` / `.stat-chip` badges and add `title`/`aria-label` tooltips on compact bars/slices.
+   - Preserve prose measure (`<= 65ch`), `text-wrap: balance` on headings, `text-wrap: pretty` on body copy, and `prefers-reduced-motion` guards.
+   - Keep `--ink`, `--muted`, and `--faint` at WCAG AA contrast (`>= 4.5:1`) on both light and dark themes.
+   - Keep `assets/style.css` braces balanced and avoid horizontal overflow on iPhone 15 (393x852) and Pixel 9 Pro XL (448x996).
+5. **Testing Gate**:
    - Update `tests/audit-all-widgets.js` if necessary to include the new simulator in Stage 2 reactivity tests.
    - Verify that `node tests/audit-all-widgets.js` and `python3 tests/e2e-browser-audit.py` pass with zero failures and zero uncaught exceptions.
 

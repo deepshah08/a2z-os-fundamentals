@@ -158,11 +158,16 @@
       const totalDuration = compacted.reduce((acc, c) => acc + c.duration, 0) || 1;
 
       compacted.forEach(item => {
+        const pct = (item.duration / totalDuration) * 100;
+        const fullLabel = item.id === 'IDLE' ? `idle (${item.duration})` : `${item.id} (${item.duration} ${item.duration === 1 ? 'tick' : 'ticks'})`;
+        const shortLabel = item.id === 'IDLE' ? (pct >= 10 ? 'idle' : '') : (pct >= 10 ? `${item.id} (${item.duration})` : item.id);
         const slice = OS.el('div', {
           class: 'gantt-slice',
-          text: item.id === 'IDLE' ? 'idle' : `${item.id} (${item.duration})`
+          text: shortLabel,
+          title: fullLabel,
+          'aria-label': fullLabel
         });
-        slice.style.width = `${(item.duration / totalDuration) * 100}%`;
+        slice.style.width = `${pct}%`;
         slice.style.backgroundColor = item.color;
         if (item.id === 'IDLE') {
           slice.style.color = OS.C.muted;
@@ -184,11 +189,13 @@
       const cpuUtil = Math.round((busyTicks / totalDuration) * 100);
 
       readout.innerHTML = `
-        <b>Policy:</b> <span class="hl">${policy}</span> | 
-        <b>Avg Turnaround Time:</b> <span class="hl">${avgTurnaround.toFixed(2)} ticks</span> | 
-        <b>Avg Response Time:</b> <span class="hl">${avgResponse.toFixed(2)} ticks</span> | 
-        <b>CPU Utilization:</b> <span class="hl">${cpuUtil}%</span><br>
-        <span style="font-size:0.75rem; color:var(--muted)">Turnaround = Finish − Arrival. Response = First Run − Arrival. Round Robin optimizes response time at the cost of turnaround time.</span>
+        <div class="stat-row">
+          <span class="stat-chip"><b>Policy</b> <span class="hl">${policy}</span></span>
+          <span class="stat-chip"><b>Turnaround</b> <span class="hl">${avgTurnaround.toFixed(2)} ticks</span></span>
+          <span class="stat-chip"><b>Response</b> <span class="hl">${avgResponse.toFixed(2)} ticks</span></span>
+          <span class="stat-chip"><b>CPU Util</b> <span class="hl">${cpuUtil}%</span></span>
+        </div>
+        <span class="stat-note">Turnaround = Finish − Arrival · Response = First Run − Arrival. Round Robin favors fast response time over minimum turnaround.</span>
       `;
     }
 

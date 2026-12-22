@@ -304,17 +304,45 @@
     // 2. Setup Theme Switcher
     const toggle = document.getElementById('theme-toggle');
     if (toggle) {
+      const getIsDark = () => root.getAttribute('data-theme') === 'dark' ||
+        (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const syncToggleLabel = () => {
+        const dark = getIsDark();
+        toggle.textContent = dark ? 'Light' : 'Dark';
+        toggle.setAttribute('aria-pressed', dark ? 'true' : 'false');
+        toggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+      };
       const saved = localStorage.getItem('os-theme');
       if (saved) {
         root.setAttribute('data-theme', saved);
       }
+      syncToggleLabel();
       toggle.addEventListener('click', () => {
-        const isDark = root.getAttribute('data-theme') === 'dark' ||
-          (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        const next = isDark ? 'light' : 'dark';
+        const next = getIsDark() ? 'light' : 'dark';
         root.setAttribute('data-theme', next);
         localStorage.setItem('os-theme', next);
+        syncToggleLabel();
       });
+    }
+
+    // 2b. Reading Progress Bar Fallback (only when CSS scroll-timeline is unsupported)
+    const progressEl = document.getElementById('scroll-progress');
+    const supportsScrollTimeline = window.CSS && CSS.supports && CSS.supports('animation-timeline', 'scroll()');
+    if (progressEl && !supportsScrollTimeline && !OS.reduced) {
+      let ticking = false;
+      const updateProgress = () => {
+        const scrollable = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const pct = OS.clamp(window.scrollY / scrollable, 0, 1);
+        progressEl.style.transform = `scaleX(${pct})`;
+        ticking = false;
+      };
+      window.addEventListener('scroll', () => {
+        if (!ticking) {
+          ticking = true;
+          window.requestAnimationFrame(updateProgress);
+        }
+      }, { passive: true });
+      updateProgress();
     }
 
     // 3. Setup Scrollspy for Table of Contents

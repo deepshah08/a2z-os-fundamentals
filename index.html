@@ -22,21 +22,30 @@
 </script>
 </head>
 <body>
+<div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
 
-<header class="masthead">
+<div class="masthead-sticky">
   <div class="masthead-bar">
     <div class="brand">
       <span>Operating Systems, Cycle by Cycle</span>
       <span class="brand-badge">2026 EDITION</span>
     </div>
-    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch light or dark theme">Toggle Theme</button>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch light or dark theme" aria-pressed="false">Dark</button>
   </div>
+</div>
+
+<header class="masthead">
   <div class="hero">
     <div class="hero-text">
       <p class="eyebrow">A visual field guide · 2026 edition</p>
       <h1>Operating Systems, Cycle&nbsp;by&nbsp;Cycle</h1>
-      <p class="lede">Every computer from a smartphone to a datacenter supercomputer runs on the same profound abstraction: the Operating System transforms raw hardware—registers, physical DRAM, asynchronous interrupts, and storage blocks—into clean, protected, virtual environments. This guide takes that machinery apart, from dual-mode hardware traps and multi-level page tables to mutexes, crash-consistent journals, eBPF, and io_uring. Each concept features a live interactive simulator.</p>
-      <p class="hero-hint">Explore the CPU scheduler on the right. Switch policies between Round Robin, FIFO, and STCF, or adjust the time quantum slider.</p>
+      <p class="lede">How the OS turns raw hardware—registers, DRAM, interrupts, and storage blocks—into clean, isolated virtual machines. Explore dual-mode traps, page tables, locks, crash-consistent journals, eBPF, and <code>io_uring</code> through live simulators.</p>
+      <div class="hero-meta" aria-label="Guide overview">
+        <span class="hero-pill">4 Parts</span>
+        <span class="hero-pill">29 Chapters</span>
+        <span class="hero-pill">28 Live Simulators</span>
+      </div>
+      <p class="hero-hint">Try the CPU scheduler on the right: switch between Round Robin, FIFO, SJF, and STCF, or adjust the time quantum slider.</p>
     </div>
     <figure class="viz viz-hero" data-viz="cpuScheduler">
       <figcaption>An interactive CPU scheduler executing concurrent processes across time. Slices show scheduled runtime; readouts quantify average turnaround time and response latency.</figcaption>
@@ -101,7 +110,7 @@
 <section id="dual-mode" class="chapter">
   <p class="ch-num">01</p>
   <h2>The Dual-Mode Illusion</h2>
-  <p>To safely share physical hardware among untrusted programs, CPUs enforce <b>hardware privilege levels</b> (or rings). On x86-64, user applications execute in <b>Ring 3 (User Mode)</b>, where direct hardware I/O instructions (`in`/`out`, disabling interrupts, modifying page table pointers) trigger a hardware exception. The operating system kernel executes in <b>Ring 0 (Supervisor/Kernel Mode)</b> with unrestricted hardware control.</p>
+  <p>To safely share physical hardware among untrusted programs, CPUs enforce <b>hardware privilege levels</b> (or rings). On x86-64, user applications execute in <b>Ring 3 (User Mode)</b>, where direct hardware I/O instructions (<code>in</code>/<code>out</code>, disabling interrupts, modifying page table pointers) trigger a hardware exception. The operating system kernel executes in <b>Ring 0 (Supervisor/Kernel Mode)</b> with unrestricted hardware control.</p>
   <div class="formula">User Mode (Ring 3) ──[ SYSCALL / Trap ]──> Hardware Switches Ring to 0 ──> Kernel Dispatch</div>
   <p>A transition from user mode to kernel mode follows a rigid hardware-enforced ceremony:</p>
   <ol class="steps">
@@ -328,7 +337,7 @@ Thread = Stack + Program Counter + CPU Register State</div>
     <figcaption>Copy-on-Write (COW) during <code>fork()</code>. Physical frames are shared read-only until a process writes, at which point a page fault duplicates only the modified frame.</figcaption>
   </figure>
   <ul class="bullets">
-    <li><b>Memory-Mapped Files (`mmap`):</b> Maps a file directly into a process's address space. Reading a memory pointer reads the file through the kernel page cache; writing to the pointer marks the page dirty.</li>
+    <li><b>Memory-Mapped Files (<code>mmap</code>):</b> Maps a file directly into a process's address space. Reading a memory pointer reads the file through the kernel page cache; writing to the pointer marks the page dirty.</li>
     <li><b>Zero-Copy Networking:</b> Using system calls like <code>sendfile()</code> or <code>splice()</code>, data travels directly from disk page cache to the network card's DMA buffers without ever copying bytes into user-space buffers.</li>
   </ul>
 </section>
